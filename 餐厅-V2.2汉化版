@@ -1,0 +1,391 @@
+# ==============================================================================
+# 餐厅点餐与收银管理系统（完整注释 + Bug修复 + 全界面汉化版）
+# ==============================================================================
+
+from tkinter import *   # 导入 tkinter 库的所有组件（GUI 图形界面标准库）
+import random           # 导入随机数模块，用来生成随机订单号
+import time             # 导入时间模块，用来获取当前系统时间
+
+# 【汉化说明 1】统一使用 Windows 常用中文字体“微软雅黑”，避免英文默认字体显示中文时大小不均
+UI_FONT = '微软雅黑'
+
+# ========================= 第一部分：创建主窗口与三大容器 =========================
+
+root = Tk()                                 # 创建唯一的主窗口对象，命名为 root
+root.geometry("1600x700+0+0")               # 设置窗口大小：宽1600、高700；+0+0 表示左上角贴在屏幕 (0, 0)
+root.resizable(0, 0)                        # 禁止调整窗口大小（宽不可变=0，高不可变=0）
+root.title("餐厅点餐与收银管理系统")        # 【汉化】窗口顶部标题栏文字
+
+# 【布局机制说明】pack 相当于“按方向从剩余空间里一刀切到底”：
+#   1. Tops 先切走顶部一整条横条；
+#   2. f1 再从剩下的区域左边切走一竖条；
+#   3. f2 最后从剩下的区域右边切走一竖条，中间没被认领的部分露出 root 的灰底。
+# 【Bug修复 1】补上 bd=2 让 relief=SUNKEN 边框显形，并为 Tops 增加 fill=X 使其横向铺满窗口。
+Tops = Frame(root, bg="white", width=1600, height=50, relief=SUNKEN, bd=2)
+Tops.pack(side=TOP, fill=X)     # 顶部容器：白色背景，横向铺满顶部
+
+f1 = Frame(root, width=900, height=700, relief=SUNKEN, bd=2)
+f1.pack(side=LEFT)              # 左侧容器：停靠在左边，用来放点餐表单和 4 个操作按钮
+
+f2 = Frame(root, width=400, height=700, relief=SUNKEN, bd=2)
+f2.pack(side=RIGHT)             # 右侧容器：停靠在右边，用来放简易计算器
+
+
+# ========================= 第二部分：顶部标题与时间显示 =========================
+
+# 【汉化说明 2】用 strftime 格式化为中文年月日时分秒，替代英文的 time.asctime()
+localtime = time.strftime("%Y年%m月%d日 %H:%M:%S", time.localtime())
+
+# 【Bug修复 2】已将原代码拼写错误的 'aria'/'ariel' 统一修正，并适配中文字体 UI_FONT
+lblinfo_title = Label(
+    Tops,
+    font=(UI_FONT, 28, 'bold'),
+    text="餐厅点餐与收银管理系统",
+    fg="steel blue",
+    bd=10,
+    anchor='w'
+)
+lblinfo_title.grid(row=0, column=0)  # 在 Tops 容器内部用 grid 网格布局，放第 0 行第 0 列
+
+lblinfo_time = Label(
+    Tops,
+    font=(UI_FONT, 18),
+    text=f"当前时间：{localtime}",
+    fg="steel blue",
+    anchor=W
+)
+lblinfo_time.grid(row=1, column=0)   # 放第 1 行第 0 列
+
+
+# ========================= 第三部分：核心功能函数定义 =========================
+
+# --------------- 1. 计算器状态变量与显示框 ---------------
+text_Input = StringVar()  # Tkinter 字符串变量，用于动态绑定计算器显示屏文字
+operator = ""             # 全局字符串变量，用来拼接按下的算式（如 "7+8*2"）
+
+# 在右侧容器 f2 中创建计算器显示屏（Entry 单行输入框）
+txtdisplay = Entry(
+    f2,
+    font=(UI_FONT, 20, 'bold'),
+    textvariable=text_Input,
+    bd=5,
+    insertwidth=7,        # 光标宽度 7 像素
+    bg="white",
+    justify='right'       # 文本靠右对齐，符合计算器习惯
+)
+txtdisplay.grid(columnspan=4)  # 横跨 4 列（默认第 0 行），与下方每行 4 个按钮对齐
+
+
+def btnclick(numbers):
+    """当点击数字或 +-*/. 按钮时由 Tkinter 事件循环回调"""
+    global operator                      # 声明修改全局变量 operator
+    operator = operator + str(numbers)   # 统一转成字符串并拼接到算式末尾
+    text_Input.set(operator)             # 更新显示屏上的文字
+
+
+def clrdisplay():
+    """当点击 'C' 清空按钮时调用"""
+    global operator
+    operator = ""                        # 清空算式记录
+    text_Input.set("")                   # 清空显示屏
+
+
+def eqals():
+    """当点击 '=' 按钮时调用，计算算式结果"""
+    global operator
+    # 【Bug修复 3】空输入直接跳过；使用 try...except 捕获语法错误或除零异常，防止程序崩溃
+    if not operator:
+        return
+    try:
+        sumup = str(eval(operator))      # 计算字符串表达式结果并转为字符串
+        text_Input.set(sumup)            # 显示结果
+        operator = sumup                 # 保留结果，方便继续连算
+    except Exception:
+        text_Input.set("输入有误")       # 【汉化】错误提示中文显示
+        operator = ""
+
+
+# --------------- 2. 点餐计费、退出与重置函数 ---------------
+
+def parse_qty(var):
+    """安全读取输入框数量并转为浮点数"""
+    # 【Bug修复 4】空框默认按 0.0 处理，非法字符安全回退为 0.0，避免 float("") 崩溃
+    val = var.get().strip()
+    if not val:
+        return 0.0
+    try:
+        return float(val)
+    except ValueError:
+        var.set("0")
+        return 0.0
+
+
+def Ref():
+    """点击左侧 '计算总价' 按钮时触发的结账函数"""
+    x = random.randint(12980, 50876)     # 随机生成五位数订单号
+    randomRef = str(x)
+    # 【Bug修复 5】取消注释，使订单号自动填入“订单编号”输入框
+    rand.set(randomRef)
+
+    # 安全读取 6 个餐品输入框的数量
+    cof = parse_qty(Fries)
+    colfries = parse_qty(Largefries)
+    cob = parse_qty(Burger)
+    cofi = parse_qty(Filet)
+    cochee = parse_qty(Cheese_burger)
+    codr = parse_qty(Drinks)
+
+    # 数量 × 单价 = 各项餐品费用
+    costoffries = cof * 25               # 薯条套餐单价 25 元
+    costoflargefries = colfries * 40     # 午餐套餐单价 40 元
+    costofburger = cob * 35              # 汉堡套餐单价 35 元
+    costoffilet = cofi * 50              # 披萨套餐单价 50 元
+    # 【Bug修复 6】单价统一为 30 元，与价目表一致
+    costofcheeseburger = cochee * 30     # 芝士汉堡单价 30 元
+    costofdrinks = codr * 35             # 饮品单价 35 元
+
+    # 计算汇总金额
+    Totalcost = (
+        costoffries + costoflargefries + costofburger
+        + costoffilet + costofcheeseburger + costofdrinks
+    )
+    PayTax = Totalcost * 0.33            # 税费 = 纯餐费 × 33%
+    Ser_Charge = Totalcost / 99          # 服务费 = 纯餐费 ÷ 99（约 1.01%）
+
+    # 【Bug修复 7】使用 f-string 替代逗号元组拼接，统一保留两位小数
+    # 【汉化说明 3】货币符号由印度卢比 "Rs." 改为人民币 "￥"
+    costofmeal = f"￥{Totalcost:.2f}"
+    Service = f"￥{Ser_Charge:.2f}"
+    PaidTax = f"￥{PayTax:.2f}"
+    OverAllCost = f"￥{PayTax + Totalcost + Ser_Charge:.2f}"
+
+    # 将算好的结果填入右侧对应的 5 个结果展示框中
+    Service_Charge.set(Service)
+    cost.set(costofmeal)
+    Tax.set(PaidTax)
+    Subtotal.set(costofmeal)
+    Total.set(OverAllCost)
+
+
+def qexit():
+    """点击 '退出' 按钮触发：销毁主窗口，关闭整个程序"""
+    root.destroy()
+
+
+def reset():
+    """点击 '重置' 按钮触发：把所有 12 个输入框的内容全部清空"""
+    rand.set("")
+    Fries.set("")
+    Largefries.set("")
+    Burger.set("")
+    Filet.set("")
+    Subtotal.set("")
+    Total.set("")
+    Service_Charge.set("")
+    Drinks.set("")
+    Tax.set("")
+    cost.set("")
+    Cheese_burger.set("")
+
+
+# ========================= 第四部分：右侧计算器按钮面板（f2 容器） =========================
+# 【command 与 lambda 原理说明】
+#   command= 需要的是“函数对象”，不能直接写 btnclick(7)（否则启动时就会立刻执行且返回 None）。
+#   用 lambda: btnclick(7) 包一层无参匿名函数，等鼠标点击时再由 mainloop() 调用。
+
+# 第 2 行：7、8、9、+
+btn7 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="7", bg="powder blue", command=lambda: btnclick(7))
+btn7.grid(row=2, column=0)
+
+btn8 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="8", bg="powder blue", command=lambda: btnclick(8))
+btn8.grid(row=2, column=1)
+
+btn9 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="9", bg="powder blue", command=lambda: btnclick(9))
+btn9.grid(row=2, column=2)
+
+Addition = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="+", bg="powder blue", command=lambda: btnclick("+"))
+Addition.grid(row=2, column=3)
+
+# 第 3 行：4、5、6、-
+btn4 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="4", bg="powder blue", command=lambda: btnclick(4))
+btn4.grid(row=3, column=0)
+
+btn5 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="5", bg="powder blue", command=lambda: btnclick(5))
+btn5.grid(row=3, column=1)
+
+btn6 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="6", bg="powder blue", command=lambda: btnclick(6))
+btn6.grid(row=3, column=2)
+
+Substraction = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="-", bg="powder blue", command=lambda: btnclick("-"))
+Substraction.grid(row=3, column=3)
+
+# 第 4 行：1、2、3、*
+btn1 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="1", bg="powder blue", command=lambda: btnclick(1))
+btn1.grid(row=4, column=0)
+
+btn2 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="2", bg="powder blue", command=lambda: btnclick(2))
+btn2.grid(row=4, column=1)
+
+btn3 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="3", bg="powder blue", command=lambda: btnclick(3))
+btn3.grid(row=4, column=2)
+
+multiply = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="*", bg="powder blue", command=lambda: btnclick("*"))
+multiply.grid(row=4, column=3)
+
+# 第 5 行：0、C、.、/ （无参函数 clrdisplay 直接传函数名，不加括号）
+btn0 = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="0", bg="powder blue", command=lambda: btnclick(0))
+btn0.grid(row=5, column=0)
+
+btnc = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="C", bg="powder blue", command=clrdisplay)
+btnc.grid(row=5, column=1)
+
+Decimal = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text=".", bg="powder blue", command=lambda: btnclick("."))
+Decimal.grid(row=5, column=2)
+
+Division = Button(f2, padx=16, pady=16, bd=4, fg="black", font=(UI_FONT, 18, 'bold'), text="/", bg="powder blue", command=lambda: btnclick("/"))
+Division.grid(row=5, column=3)
+
+# 第 6 行：等号 "="
+btnequal = Button(f2, padx=16, pady=16, bd=4, width=16, fg="black", font=(UI_FONT, 18, 'bold'), text="=", bg="powder blue", command=eqals)
+btnequal.grid(row=6, columnspan=4)
+
+# 第 7 行：计算器底部说明栏（汉化）
+status = Label(f2, font=(UI_FONT, 14, 'bold'), width=16, text="收银专用计算器", bd=2, relief=SUNKEN)
+status.grid(row=7, columnspan=4)
+
+
+# ========================= 第五部分：左侧点餐输入框与账单展示框（f1 容器） =========================
+
+# 声明 12 个 StringVar 绑定变量
+rand = StringVar()           # 订单编号
+Fries = StringVar()          # 薯条套餐数量
+Largefries = StringVar()     # 午餐套餐数量
+Burger = StringVar()         # 汉堡套餐数量
+Filet = StringVar()          # 披萨套餐数量
+Subtotal = StringVar()       # 小计
+Total = StringVar()          # 总计
+Service_Charge = StringVar() # 服务费
+Drinks = StringVar()         # 饮品数量
+Tax = StringVar()            # 税费
+cost = StringVar()           # 餐品费用
+Cheese_burger = StringVar()  # 芝士汉堡数量
+
+# ------- 左半边（第 0 列放中文标签，第 1 列放输入框，共 0~5 六行） -------
+lblreference = Label(f1, font=(UI_FONT, 16, 'bold'), text="订单编号", fg="steel blue", bd=10, anchor='w')
+lblreference.grid(row=0, column=0)
+txtreference = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=rand, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtreference.grid(row=0, column=1)
+
+lblfries = Label(f1, font=(UI_FONT, 16, 'bold'), text="薯条套餐", fg="steel blue", bd=10, anchor='w')
+lblfries.grid(row=1, column=0)
+txtfries = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Fries, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtfries.grid(row=1, column=1)
+
+lblLargefries = Label(f1, font=(UI_FONT, 16, 'bold'), text="午餐套餐", fg="steel blue", bd=10, anchor='w')
+lblLargefries.grid(row=2, column=0)
+txtLargefries = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Largefries, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtLargefries.grid(row=2, column=1)
+
+lblburger = Label(f1, font=(UI_FONT, 16, 'bold'), text="汉堡套餐", fg="steel blue", bd=10, anchor='w')
+lblburger.grid(row=3, column=0)
+txtburger = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Burger, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtburger.grid(row=3, column=1)
+
+lblFilet = Label(f1, font=(UI_FONT, 16, 'bold'), text="披萨套餐", fg="steel blue", bd=10, anchor='w')
+lblFilet.grid(row=4, column=0)
+txtFilet = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Filet, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtFilet.grid(row=4, column=1)
+
+lblCheese_burger = Label(f1, font=(UI_FONT, 16, 'bold'), text="芝士汉堡", fg="steel blue", bd=10, anchor='w')
+lblCheese_burger.grid(row=5, column=0)
+txtCheese_burger = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Cheese_burger, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtCheese_burger.grid(row=5, column=1)
+
+# ------- 右半边（第 2 列放中文标签，第 3 列放输入框/结果展示框，共 0~5 六行） -------
+lblDrinks = Label(f1, font=(UI_FONT, 16, 'bold'), text="饮品", fg="steel blue", bd=10, anchor='w')
+lblDrinks.grid(row=0, column=2)
+txtDrinks = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Drinks, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtDrinks.grid(row=0, column=3)
+
+lblcost = Label(f1, font=(UI_FONT, 16, 'bold'), text="餐品费用", fg="steel blue", bd=10, anchor='w')
+lblcost.grid(row=1, column=2)
+txtcost = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=cost, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtcost.grid(row=1, column=3)
+
+lblService_Charge = Label(f1, font=(UI_FONT, 16, 'bold'), text="服务费", fg="steel blue", bd=10, anchor='w')
+lblService_Charge.grid(row=2, column=2)
+txtService_Charge = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Service_Charge, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtService_Charge.grid(row=2, column=3)
+
+lblTax = Label(f1, font=(UI_FONT, 16, 'bold'), text="税费", fg="steel blue", bd=10, anchor='w')
+lblTax.grid(row=3, column=2)
+txtTax = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Tax, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtTax.grid(row=3, column=3)
+
+lblSubtotal = Label(f1, font=(UI_FONT, 16, 'bold'), text="小计", fg="steel blue", bd=10, anchor='w')
+lblSubtotal.grid(row=4, column=2)
+txtSubtotal = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Subtotal, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtSubtotal.grid(row=4, column=3)
+
+lblTotal = Label(f1, font=(UI_FONT, 16, 'bold'), text="总计", fg="steel blue", bd=10, anchor='w')
+lblTotal.grid(row=5, column=2)
+txtTotal = Entry(f1, font=(UI_FONT, 16, 'bold'), textvariable=Total, bd=6, insertwidth=4, bg="powder blue", justify='right')
+txtTotal.grid(row=5, column=3)
+
+
+# ========================= 第六部分：左侧底部操作按钮 =========================
+
+# 第 6 行：占位分隔符，用于把输入框与下方按钮隔开一定距离
+lblSep = Label(f1, text="---------------------", fg="white")
+lblSep.grid(row=6, columnspan=3)
+
+# 第 7 行第 1 列：计算总价按钮
+btnTotal = Button(f1, padx=16, pady=8, bd=10, fg="black", font=(UI_FONT, 16, 'bold'), width=10, text="计算总价", bg="powder blue", command=Ref)
+btnTotal.grid(row=7, column=1)
+
+# 第 7 行第 2 列：重置按钮
+btnreset = Button(f1, padx=16, pady=8, bd=10, fg="black", font=(UI_FONT, 16, 'bold'), width=10, text="重置", bg="powder blue", command=reset)
+btnreset.grid(row=7, column=2)
+
+# 第 7 行第 3 列：退出按钮
+btnexit = Button(f1, padx=16, pady=8, bd=10, fg="black", font=(UI_FONT, 16, 'bold'), width=10, text="退出", bg="powder blue", command=qexit)
+btnexit.grid(row=7, column=3)
+
+
+# ========================= 第七部分：价目表弹窗函数与“价目表”按钮 =========================
+
+def price():
+    """点击 '价目表' 按钮时弹出中文菜品价目表子窗口"""
+    # 【Bug修复 8】改用 Toplevel(root) 创建子窗口，并去掉多余的 mainloop()
+    roo = Toplevel(root)
+    roo.geometry("500x260+0+0")
+    roo.title("菜品价目表")
+
+    # 第 0 行表头（汉化）
+    Label(roo, font=(UI_FONT, 15, 'bold'), text="菜品名称", fg="black", bd=5).grid(row=0, column=0)
+    Label(roo, font=(UI_FONT, 15, 'bold'), text="_____________", fg="white", anchor=W).grid(row=0, column=2)
+    Label(roo, font=(UI_FONT, 15, 'bold'), text="单价（元）", fg="black", anchor=W).grid(row=0, column=3)
+
+    # 第 1~6 行：中文菜名与价格明细
+    items = [
+        ("薯条套餐", "25"),
+        ("午餐套餐", "40"),
+        ("汉堡套餐", "35"),
+        ("披萨套餐", "50"),
+        ("芝士汉堡", "30"),
+        ("饮品", "35"),
+    ]
+    for idx, (item_name, item_price) in enumerate(items, start=1):
+        Label(roo, font=(UI_FONT, 14, 'bold'), text=item_name, fg="steel blue", anchor=W).grid(row=idx, column=0)
+        Label(roo, font=(UI_FONT, 14, 'bold'), text=item_price, fg="steel blue", anchor=W).grid(row=idx, column=3)
+
+
+# 第 7 行第 0 列：补上最左边的“价目表”按钮
+btnprice = Button(f1, padx=16, pady=8, bd=10, fg="black", font=(UI_FONT, 16, 'bold'), width=10, text="价目表", bg="powder blue", command=price)
+btnprice.grid(row=7, column=0)
+
+
+# ========================= 第八部分：启动主事件循环 =========================
+
+# 让主窗口持续显示并不断监听鼠标点击、键盘输入等事件，直到关闭窗口
+root.mainloop()
