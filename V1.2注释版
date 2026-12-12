@@ -1,0 +1,319 @@
+from tkinter import*# 导入 tkinter 库的所有组件（GUI 图形界面标准库）
+import random# 导入随机数模块，后面用来生成随机订单号
+import time# 导入时间模块，用来获取当前系统时间
+
+root = Tk()# 创建主窗口对象，命名为 root
+root.geometry("1600x700+0+0") # 设置窗口大小：宽1600、高700；+0+0 表示窗口左上角贴在屏幕左上角(x=0, y=0)
+root.resizable(0,0)# 禁止调整窗口大小（宽不可变=0，高不可变=0）
+root.title("Restaurant Management System") # 设置窗口顶部标题栏文字
+# 划分三个大区域（Frame 容器）：
+Tops = Frame(root,bg="white",width = 1600,height=50,relief=SUNKEN)
+Tops.pack(side=TOP) # 顶部容器：背景白色，宽1600高50，边框样式为凹陷(SUNKEN)，停靠在顶部(TOP)
+
+f1 = Frame(root,width = 900,height=700,relief=SUNKEN)
+f1.pack(side=LEFT)  # 左侧容器：宽900高700，停靠在左边(LEFT)，用来放点餐表单和按钮
+
+f2 = Frame(root ,width = 400,height=700,relief=SUNKEN)
+f2.pack(side=RIGHT) # 右侧容器：宽400高700，停靠在右边(RIGHT)，用来放计算器
+#------------------TIME--------------
+localtime=time.asctime(time.localtime(time.time()))# time.time() 获取当前时间戳 -> localtime() 转为本地时间结构 -> asctime() 转为可读字符串（如 "Mon Nov 16 13:58:34 2026"）
+#-----------------INFO TOP------------
+lblinfo = Label(Tops, font=( 'arial' ,30, 'bold' ),text="Restaurant Management System By Amar Kumar",fg="steel blue",bd=10,anchor='w')# 在 Tops（顶部容器）里创建第一行文字标签（系统大标题）
+lblinfo.grid(row=0,column=0)
+# 在 Tops 里创建第二行文字标签（显示刚才获取的时间）
+lblinfo = Label(Tops, font=( 'arial' ,20, ),text=localtime,fg="steel blue",anchor=W)
+lblinfo.grid(row=1,column=0)   # 放在 Tops 网格的第 1 行、第 0 列
+
+#---------------Calculator------------------
+text_Input=StringVar()# 创建一个 Tkinter 字符串变量，专门用来动态绑定计算器输入框的文字
+operator =""  # 全局字符串变量，用来拼接你按下的算式（比如 "7+8*2"）
+
+# 在右侧容器 f2 中创建计算器的显示屏（Entry 单行输入框）
+txtdisplay = Entry(f2,font=('arial' ,20,'bold'), textvariable=text_Input , bd=5 ,insertwidth=7 ,bg="white",justify='right')
+txtdisplay.grid(columnspan=4) # 横跨 4 列（默认第 0 行），和下面每行 4 个按钮对齐
+
+def btnclick(numbers):  # 当点击数字或 +-*/ 按钮时调用
+    global operator      # 声明修改全局变量 operator
+    operator=operator + str(numbers)    # 把按下的字符拼接到算式末尾
+    text_Input.set(operator) # 更新显示屏上的文字
+
+def clrdisplay():   # 当点击 "c"（清空）按钮时调用
+    global operator  
+    operator=""     # 清空算式记录
+    text_Input.set("")  # 清空显示屏
+
+def eqals():        # 当点击 "=" 按钮时调用
+    global operator
+    sumup=str(eval(operator))  # 核心：eval() 会把字符串算式（如 "7+8"）当成 Python 代码算出结果 15，再转成字符串
+
+    text_Input.set(sumup)      # 把计算结果显示到屏幕上
+    operator = ""              # 清空算式记录，准备下一次计算
+
+def Ref():# 点击左侧 "TOTAL" 按钮时触发的结账函数
+    x=random.randint(12980, 50876) # 随机生成一个 12980 到 50876 之间的整数
+    randomRef = str(x) # 转为字符串作为订单号
+    # rand.set(randomRef)   # 【Bug】作者把这行注释掉了，导致订单号输入框不会显示这个随机数
+
+    # 从 6 个餐品输入框中读取用户输入的数量字符串（.get()），并转成小数（float）
+    # 【Bug】如果某个框没填内容（为空 ""），float("") 会直接报错崩溃！
+    cof =float(Fries.get())
+    colfries= float(Largefries.get())
+    cob= float(Burger.get())
+    cofi= float(Filet.get())
+    cochee= float(Cheese_burger.get())
+    codr= float(Drinks.get())
+
+     # 数量 × 单价 = 各项餐品费用
+    costoffries = cof*25            # 薯条套餐单价 25
+    costoflargefries = colfries*40  # 午餐套餐单价 40
+    costofburger = cob*35           # 汉堡套餐单价 35
+    costoffilet = cofi*50           # 披萨套餐单价 50
+    costofcheeseburger = cochee*50  # 芝士汉堡单价 50（注意后面价目表写的是30，前后矛盾）
+    costofdrinks = codr*35          # 饮品单价 35
+
+    # 计算各项汇总金额（Rs. 代表印度卢比符号）
+    # '%.2f' % (...) 表示格式化保留 2 位小数；注意中间用了逗号 , 会生成元组 ('Rs.', 'xx.xx')
+    costofmeal = "Rs.",str('%.2f'% (costoffries +  costoflargefries + costofburger + costoffilet + costofcheeseburger + costofdrinks))
+    PayTax=((costoffries +  costoflargefries + costofburger + costoffilet +  costofcheeseburger + costofdrinks)*0.33) # 税费 = 餐费 × 33%
+    Totalcost=(costoffries +  costoflargefries + costofburger + costoffilet  + costofcheeseburger + costofdrinks) # 纯餐费总和
+    Ser_Charge=((costoffries +  costoflargefries + costofburger + costoffilet + costofcheeseburger + costofdrinks)/99) # 服务费 = 餐费 ÷ 99
+    Service="Rs.",str('%.2f'% Ser_Charge) # 格式化服务费
+    OverAllCost="Rs.",str( PayTax + Totalcost + Ser_Charge)  # 最终总价 = 税费 + 纯餐费 + 服务费（未保留2位小数）
+    PaidTax="Rs.",str('%.2f'% PayTax)   # 格式化税费
+
+    # 将算好的结果填入右侧对应的 5 个结果展示框中
+    Service_Charge.set(Service) 
+    cost.set(costofmeal)
+    Tax.set(PaidTax)
+    Subtotal.set(costofmeal)  # Subtotal（小计）和 cost（餐费）填了同一个值
+    Total.set(OverAllCost)
+
+
+def qexit():     # 点击 "EXIT" 按钮触发
+    root.destroy()   # 销毁主窗口，关闭整个程序
+
+def reset():     # 点击 "RESET" 按钮触发：把所有 12 个输入框的内容全部清空为 ""
+    rand.set("")
+    Fries.set("")
+    Largefries.set("")
+    Burger.set("")
+    Filet.set("")
+    Subtotal.set("")
+    Total.set("")
+    Service_Charge.set("")
+    Drinks.set("")
+    Tax.set("")
+    cost.set("")
+    Cheese_burger.set("")
+
+#创建右侧计算器的按钮面板（放在 f2 容器）
+btn7=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="7",bg="powder blue", command=lambda: btnclick(7) )
+btn7.grid(row=2,column=0)# 第 2 行：按钮 7、8、9、+
+
+btn8=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="8",bg="powder blue", command=lambda: btnclick(8) )
+btn8.grid(row=2,column=1)
+
+btn9=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="9",bg="powder blue", command=lambda: btnclick(9) )
+btn9.grid(row=2,column=2)
+
+Addition=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="+",bg="powder blue", command=lambda: btnclick("+") )
+Addition.grid(row=2,column=3)
+#---------------------------------------------------------------------------------------------
+btn4=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="4",bg="powder blue", command=lambda: btnclick(4) )
+btn4.grid(row=3,column=0)
+
+btn5=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="5",bg="powder blue", command=lambda: btnclick(5) )
+btn5.grid(row=3,column=1)
+
+btn6=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="6",bg="powder blue", command=lambda: btnclick(6) )
+btn6.grid(row=3,column=2)
+
+Substraction=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="-",bg="powder blue", command=lambda: btnclick("-") )
+Substraction.grid(row=3,column=3)
+#-----------------------------------------------------------------------------------------------
+btn1=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="1",bg="powder blue", command=lambda: btnclick(1) )
+btn1.grid(row=4,column=0)
+
+btn2=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="2",bg="powder blue", command=lambda: btnclick(2) )
+btn2.grid(row=4,column=1)
+
+btn3=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="3",bg="powder blue", command=lambda: btnclick(3) )
+btn3.grid(row=4,column=2)
+
+multiply=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('aria', 20 ,'bold'),text="*",bg="powder blue", command=lambda: btnclick("*") )
+multiply.grid(row=4,column=3)
+#------------------------------------------------------------------------------------------------
+btn0=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="0",bg="powder blue", command=lambda: btnclick(0) )
+btn0.grid(row=5,column=0)
+
+btnc=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="c",bg="powder blue", command=clrdisplay)
+btnc.grid(row=5,column=1)
+
+btnequal=Button(f2,padx=16,pady=16,bd=4,width = 16, fg="black", font=('arial', 20 ,'bold'),text="=",bg="powder blue",command=eqals)
+btnequal.grid(columnspan=4)
+
+Decimal=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text=".",bg="powder blue", command=lambda: btnclick(".") )
+Decimal.grid(row=5,column=2)
+
+Division=Button(f2,padx=16,pady=16,bd=4, fg="black", font=('arial', 20 ,'bold'),text="/",bg="powder blue", command=lambda: btnclick("/") )
+Division.grid(row=5,column=3)
+status = Label(f2,font=('aria', 15, 'bold'),width = 16, text="-By Amar Kumar",bd=2,relief=SUNKEN)
+status.grid(row=7,columnspan=3)
+
+#---------------------------------------------------------------------------------------
+rand = StringVar()           # 订单号
+Fries = StringVar()          # 薯条套餐数量
+Largefries = StringVar()     # 午餐套餐数量
+Burger = StringVar()         # 汉堡套餐数量
+Filet = StringVar()          # 披萨套餐数量
+Subtotal = StringVar()       # 小计
+Total = StringVar()          # 最终总计
+Service_Charge = StringVar() # 服务费
+Drinks = StringVar()         # 饮品数量
+Tax = StringVar()            # 税费
+cost = StringVar()           # 餐费
+Cheese_burger = StringVar()  # 芝士汉堡数量
+
+# ======= 左半边（第 0 列放文字标签，第 1 列放输入框，共 0~5 六行） =======
+lblreference = Label(f1, font=( 'arial' ,16, 'bold' ),text="Order No.",fg="steel blue",bd=10,anchor='w')
+lblreference.grid(row=0,column=0)
+txtreference = Entry(f1,font=('arial' ,16,'bold'), textvariable=rand , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtreference.grid(row=0,column=1)
+# 下面第 1~5 行结构完全一模一样，依次创建：
+# row=1: "Fries Meal"    -> 绑定 Fries
+# row=2: "Lunch Meal"    -> 绑定 Largefries
+# row=3: "Burger Meal"   -> 绑定 Burger
+# row=4: "Pizza Meal"    -> 绑定 Filet
+# row=5: "Cheese burger" -> 绑定 Cheese_burger
+
+lblfries = Label(f1, font=( 'arial' ,16, 'bold' ),text="Fries Meal",fg="steel blue",bd=10,anchor='w')
+lblfries.grid(row=1,column=0)
+txtfries = Entry(f1,font=('arial' ,16,'bold'), textvariable=Fries , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtfries.grid(row=1,column=1)
+
+lblLargefries = Label(f1, font=( 'arial' ,16, 'bold' ),text="Lunch Meal",fg="steel blue",bd=10,anchor='w')
+lblLargefries.grid(row=2,column=0)
+txtLargefries = Entry(f1,font=('arial' ,16,'bold'), textvariable=Largefries , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtLargefries.grid(row=2,column=1)
+
+
+lblburger = Label(f1, font=( 'arial' ,16, 'bold' ),text="Burger Meal",fg="steel blue",bd=10,anchor='w')
+lblburger.grid(row=3,column=0)
+txtburger = Entry(f1,font=('arial' ,16,'bold'), textvariable=Burger , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtburger.grid(row=3,column=1)
+
+lblFilet = Label(f1, font=( 'arial' ,16, 'bold' ),text="Pizza Meal",fg="steel blue",bd=10,anchor='w')
+lblFilet.grid(row=4,column=0)
+txtFilet = Entry(f1,font=('arial' ,16,'bold'), textvariable=Filet , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtFilet.grid(row=4,column=1)
+
+lblCheese_burger = Label(f1, font=( 'arial' ,16, 'bold' ),text="Cheese burger",fg="steel blue",bd=10,anchor='w')
+lblCheese_burger.grid(row=5,column=0)
+txtCheese_burger = Entry(f1,font=('arial' ,16,'bold'), textvariable=Cheese_burger , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtCheese_burger.grid(row=5,column=1)
+
+#--------------------------------------------------------------------------------------
+# ======= 右半边（第 2 列放文字标签，第 3 列放输入框/结果框，共 0~5 六行） =======
+lblDrinks = Label(f1, font=( 'arial' ,16, 'bold' ),text="Drinks",fg="steel blue",bd=10,anchor='w')
+lblDrinks.grid(row=0,column=2)
+txtDrinks = Entry(f1,font=('arial' ,16,'bold'), textvariable=Drinks , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtDrinks.grid(row=0,column=3)
+# 下面第 1~5 行结构完全一模一样，依次创建：
+# row=1: "cost"           -> 绑定 cost（显示纯餐费）
+# row=2: "Service Charge" -> 绑定 Service_Charge（显示服务费）
+# row=3: "Tax"            -> 绑定 Tax（显示税费）
+# row=4: "Subtotal"       -> 绑定 Subtotal（显示小计）
+# row=5: "Total"          -> 绑定 Total（显示总价）
+
+lblcost = Label(f1, font=( 'arial' ,16, 'bold' ),text="cost",fg="steel blue",bd=10,anchor='w')
+lblcost.grid(row=1,column=2)
+txtcost = Entry(f1,font=('arial' ,16,'bold'), textvariable=cost , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtcost.grid(row=1,column=3)
+
+lblService_Charge = Label(f1, font=( 'arial' ,16, 'bold' ),text="Service Charge",fg="steel blue",bd=10,anchor='w')
+lblService_Charge.grid(row=2,column=2)
+txtService_Charge = Entry(f1,font=('arial' ,16,'bold'), textvariable=Service_Charge , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtService_Charge.grid(row=2,column=3)
+
+lblTax = Label(f1, font=( 'arial' ,16, 'bold' ),text="Tax",fg="steel blue",bd=10,anchor='w')
+lblTax.grid(row=3,column=2)
+txtTax = Entry(f1,font=('arial' ,16,'bold'), textvariable=Tax , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtTax.grid(row=3,column=3)
+
+lblSubtotal = Label(f1, font=( 'arial' ,16, 'bold' ),text="Subtotal",fg="steel blue",bd=10,anchor='w')
+lblSubtotal.grid(row=4,column=2)
+txtSubtotal = Entry(f1,font=('arial' ,16,'bold'), textvariable=Subtotal , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtSubtotal.grid(row=4,column=3)
+
+lblTotal = Label(f1, font=( 'arial' ,16, 'bold' ),text="Total",fg="steel blue",bd=10,anchor='w')
+lblTotal.grid(row=5,column=2)
+txtTotal = Entry(f1,font=('arial' ,16,'bold'), textvariable=Total , bd=6,insertwidth=4,bg="powder blue" ,justify='right')
+txtTotal.grid(row=5,column=3)
+
+#-----------------------------------------buttons------------------------------------------
+# 在第 6 行放一行白色横线充当占位分隔符（为了把上面的输入框和下面的按钮隔开一点距离）
+lblTotal = Label(f1,text="---------------------",fg="white")
+lblTotal.grid(row=6,columnspan=3)
+
+# 第 7 行第 1 列：TOTAL 按钮，点击执行 Ref 函数算账
+btnTotal=Button(f1,padx=16,pady=8, bd=10 ,fg="black",font=('arial' ,16,'bold'),width=10, text="TOTAL", bg="powder blue",command=Ref)
+btnTotal.grid(row=7, column=1)
+
+# 第 7 行第 2 列：RESET 按钮，点击执行 reset 函数清空所有框
+btnreset=Button(f1,padx=16,pady=8, bd=10 ,fg="black",font=('arial' ,16,'bold'),width=10, text="RESET", bg="powder blue",command=reset)
+btnreset.grid(row=7, column=2)
+
+# 第 7 行第 3 列：EXIT 按钮，点击执行 qexit 函数关闭窗口
+btnexit=Button(f1,padx=16,pady=8, bd=10 ,fg="black",font=('arial' ,16,'bold'),width=10, text="EXIT", bg="powder blue",command=qexit)
+btnexit.grid(row=7, column=3)
+
+def price():
+    roo = Tk()   # 新建一个窗口 roo（规范写法建议用 Toplevel(root) 而不是 Tk()）
+    roo.geometry("600x220+0+0")    # 弹窗大小 600x220
+    roo.title("Price List")        # 弹窗标题 "Price List"
+
+    # 第 0 行表头：左列显示 "ITEM"，中间用白字下划线撑开间距，右列显示 "PRICE"
+     # 第 1~6 行：左边（column=0）显示菜名，右边（column=3）显示对应价格
+    # row=1: Fries Meal    - 25
+    # row=2: Lunch Meal    - 40
+    # row=3: Burger Meal   - 35
+    # row=4: Pizza Meal    - 50
+    # row=5: Cheese Burger - 30 （注：前面 Ref() 实际结账算的是 50）
+    # row=6: Drinks        - 35
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="ITEM", fg="black", bd=5)
+    lblinfo.grid(row=0, column=0)
+    lblinfo = Label(roo, font=('arial', 15,'bold'), text="_____________", fg="white", anchor=W)
+    lblinfo.grid(row=0, column=2)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="PRICE", fg="black", anchor=W)
+    lblinfo.grid(row=0, column=3)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="Fries Meal", fg="steel blue", anchor=W)
+    lblinfo.grid(row=1, column=0)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="25", fg="steel blue", anchor=W)
+    lblinfo.grid(row=1, column=3)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="Lunch Meal", fg="steel blue", anchor=W)
+    lblinfo.grid(row=2, column=0)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="40", fg="steel blue", anchor=W)
+    lblinfo.grid(row=2, column=3)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="Burger Meal", fg="steel blue", anchor=W)
+    lblinfo.grid(row=3, column=0)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="35", fg="steel blue", anchor=W)
+    lblinfo.grid(row=3, column=3)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="Pizza Meal", fg="steel blue", anchor=W)
+    lblinfo.grid(row=4, column=0)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="50", fg="steel blue", anchor=W)
+    lblinfo.grid(row=4, column=3)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="Cheese Burger", fg="steel blue", anchor=W)
+    lblinfo.grid(row=5, column=0)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="30", fg="steel blue", anchor=W)
+    lblinfo.grid(row=5, column=3)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="Drinks", fg="steel blue", anchor=W)
+    lblinfo.grid(row=6, column=0)
+    lblinfo = Label(roo, font=('arial', 15, 'bold'), text="35", fg="steel blue", anchor=W)
+    lblinfo.grid(row=6, column=3)
+
+    roo.mainloop()
+
+btnprice=Button(f1,padx=16,pady=8, bd=10 ,fg="black",font=('arial' ,16,'bold'),width=10, text="PRICE", bg="powder blue",command=price)
+btnprice.grid(row=7, column=0)
+
+root.mainloop()  #启动主事件循环
